@@ -11,6 +11,7 @@
 #include "port_log.h"
 #include "resource/RelocPointerTable.h"
 
+#include <algorithm>
 #include <cstdint>
 #include <unordered_set>
 #include <vector>
@@ -295,6 +296,24 @@ extern "C" void port_aobj_event32_unhalfswap_stream(void *head) {
     walk(static_cast<uint32_t *>(head));
 }
 
+/* Drops the ranges that overlap [lo, hi) and every verdict cached for an
+ * address inside it. */
+static void evict_addresses(uintptr_t lo, uintptr_t hi) {
+    auto evict = [&](std::unordered_set<uintptr_t> &set) {
+        for (auto it = set.begin(); it != set.end(); ) {
+            if (*it >= lo && *it < hi) it = set.erase(it);
+            else ++it;
+        }
+    };
+    evict(sUnhalfswappedVisited);
+    evict(sUnswappedHeads);
+    evict(sRejectedHeads);
+    sHalfswappedRanges.erase(
+        std::remove_if(sHalfswappedRanges.begin(), sHalfswappedRanges.end(),
+                       [&](const Range &r) { return r.base < hi && r.end > lo; }),
+        sHalfswappedRanges.end());
+}
+
 extern "C" void port_aobj_register_halfswapped_range(void *base, unsigned long size) {
     if (base == nullptr || size == 0) return;
     uintptr_t b = reinterpret_cast<uintptr_t>(base);
@@ -324,25 +343,7 @@ extern "C" void port_aobj_register_halfswapped_range(void *base, unsigned long s
      * anim", leaving TransN.translate at (0,0,0) for the rest of the
      * attack.  Same shape as project_fixup_idempotency_heap_reuse: cache
      * keyed on pointer, heap reuses addresses, fresh bytes skip fixup. */
-    auto evict = [&](std::unordered_set<uintptr_t> &set) {
-        for (auto it = set.begin(); it != set.end(); ) {
-            if (*it >= b && *it < e) it = set.erase(it);
-            else ++it;
-        }
-    };
-    evict(sUnhalfswappedVisited);
-    evict(sUnswappedHeads);
-    evict(sRejectedHeads);
-    /* Heaps are bump-reset and reloaded at the same base across status
-     * changes, so the same {b,e} arrives repeatedly — update in place
-     * instead of letting the vector (linearly scanned on the per-joint
-     * hot path) accumulate duplicates over a long session. */
-    for (auto &range : sHalfswappedRanges) {
-        if (range.base == b) {
-            range.end = e;
-            return;
-        }
-    }
+    evict_addresses(b, e);
     sHalfswappedRanges.push_back({b, e});
 }
 
@@ -352,11 +353,10 @@ extern "C" int port_aobj_unhalfswap_visit(const void *p) {
     return sUnhalfswappedVisited.insert(key).second ? 0 : 1;
 }
 
-extern "C" void port_aobj_event32_unhalfswap_reset(void) {
-    sUnswappedHeads.clear();
-    sRejectedHeads.clear();
-    sHalfswappedRanges.clear();
-    sUnhalfswappedVisited.clear();
+extern "C" void port_aobj_evict_range(const void *base, unsigned long size) {
+    if (base == nullptr || size == 0) return;
+    uintptr_t lo = reinterpret_cast<uintptr_t>(base);
+    evict_addresses(lo, lo + static_cast<uintptr_t>(size));
 }
 
 extern "C" int port_aobj_is_in_halfswapped_range(const void *p) {

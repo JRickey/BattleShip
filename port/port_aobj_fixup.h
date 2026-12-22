@@ -54,12 +54,13 @@ void port_aobj_event32_unhalfswap_stream(void *head);
 void port_aobj_register_halfswapped_range(void *base, unsigned long size);
 
 /**
- * Clear the visited set and registered ranges.  Called on scene reset
- * so streams that get unloaded and reloaded are re-walked on next
- * access.  Currently not wired in (tokens get invalidated on reset
- * anyway) — exposed for future integration with portRelocResetPointerTable.
+ * Forget the registered regions that overlap [base, base + size) and every
+ * fixup verdict cached for an address inside it.  Called when the scene
+ * arena is recycled and when a file that is not a figatree is loaded over
+ * the memory: a region that outlives its file makes the fixups un-halfswap
+ * native data that lands there.
  */
-void port_aobj_event32_unhalfswap_reset(void);
+void port_aobj_evict_range(const void *base, unsigned long size);
 
 /**
  * Returns 1 if @p lies in any registered halfswapped range, 0 otherwise.
