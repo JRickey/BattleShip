@@ -3,8 +3,10 @@ package com.jrickey.battleship;
 import android.app.Activity;
 import android.content.Context;
 import android.graphics.Color;
+import android.graphics.Rect;
 import android.graphics.drawable.Drawable;
 import android.hardware.input.InputManager;
+import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.util.Log;
@@ -16,6 +18,9 @@ import android.view.ViewGroup;
 import android.widget.FrameLayout;
 import android.widget.ImageView;
 import android.widget.TextView;
+
+import java.util.Arrays;
+import java.util.Collections;
 
 /**
  * On-screen touch controls for the SSB64 port.
@@ -165,6 +170,7 @@ public final class TouchOverlay {
                     lp.width = half;
                     stickHost.setLayoutParams(lp);
                 }
+                updateSystemGestureExclusion(gameplayLayer);
             });
 
         // ── Face cluster (right thumb) ──────────────────────────────────
@@ -212,6 +218,45 @@ public final class TouchOverlay {
         installMenuVisibilityPoller(activity, gameplayLayer, menuLayer);
     }
 
+    /** Menu state, or closed while the native side is not up yet (pre-SDL_main). */
+    static boolean isMenuVisibleSafe() {
+        try {
+            return isMenuVisible();
+        } catch (UnsatisfiedLinkError e) {
+            return false;
+        }
+    }
+
+    /** True while no physical gamepad has taken over from the touch controls. */
+    static boolean areVirtualControlsActive() {
+        return countGamepads() == 0;
+    }
+
+    /**
+     * Keep the system Back swipe away from the stick and the right-side buttons.
+     * Android honors at most 200dp of exclusion per screen edge.
+     */
+    private static void updateSystemGestureExclusion(View gameplayLayer) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
+            return;
+        }
+        int w = gameplayLayer.getWidth();
+        int h = gameplayLayer.getHeight();
+        if (gameplayLayer.getVisibility() != View.VISIBLE || w <= 0 || h <= 0) {
+            gameplayLayer.setSystemGestureExclusionRects(Collections.emptyList());
+            return;
+        }
+        Context ctx = gameplayLayer.getContext();
+        int maxEdgeHeightPx = dp(ctx, 200);
+        int edgeWidthPx = dp(ctx, 48);
+        int leftTop = Math.max(0, (h - maxEdgeHeightPx) / 2);
+        int leftBottom = Math.min(h, leftTop + maxEdgeHeightPx);
+        Rect leftEdge = new Rect(0, leftTop, Math.min(w, edgeWidthPx), leftBottom);
+        int rightTop = Math.max(0, h - maxEdgeHeightPx);
+        Rect rightEdge = new Rect(Math.max(0, w - edgeWidthPx), rightTop, w, h);
+        gameplayLayer.setSystemGestureExclusionRects(Arrays.asList(leftEdge, rightEdge));
+    }
+
     /**
      * Single source of truth for overlay visibility. Both layers are hidden
      * when either condition holds:
@@ -227,16 +272,14 @@ public final class TouchOverlay {
      * input-device change.
      */
     private static void refreshOverlayVisibility(View gameplayLayer, View menuLayer) {
-        boolean menuOpen;
-        try {
-            menuOpen = isMenuVisible();
-        } catch (UnsatisfiedLinkError e) {
-            // Native side not yet ready (pre-SDL_main) — treat menu as closed.
-            menuOpen = false;
-        }
-        int vis = (menuOpen || countGamepads() > 0) ? View.GONE : View.VISIBLE;
+        boolean menuOpen = isMenuVisibleSafe();
+        int vis = (menuOpen || !areVirtualControlsActive()) ? View.GONE : View.VISIBLE;
+        boolean changed = gameplayLayer.getVisibility() != vis;
         gameplayLayer.setVisibility(vis);
         menuLayer.setVisibility(vis);
+        if (changed) {
+            updateSystemGestureExclusion(gameplayLayer);
+        }
     }
 
     /**
@@ -408,7 +451,10 @@ public final class TouchOverlay {
                     setPressedVisuals(view, true);
                     return true;
                 case MotionEvent.ACTION_UP:
-                    toggleMenu();
+                    if (MenuInputPolicy.isPointInside(ev.getX(), ev.getY(),
+                            view.getWidth(), view.getHeight())) {
+                        toggleMenu();
+                    }
                     setPressedVisuals(view, false);
                     return true;
                 case MotionEvent.ACTION_POINTER_UP:

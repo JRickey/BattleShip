@@ -1338,6 +1338,9 @@ int main(int argc, char* argv[]) {
 
 	// 1. SDL_INIT_GAMECONTROLLER → HIDDeviceManager.initialize.
 	SDL_SetHint(SDL_HINT_JOYSTICK_THREAD, "1");
+	// Match osContInit(): when HIDAPI claims a pad, SDL's Android joystick driver ignores it and
+	// Android_OnPadDown falls back to mapping B to SDL_SCANCODE_ESCAPE (opening the port menu).
+	SDL_SetHint(SDL_HINT_JOYSTICK_HIDAPI, "0");
 	if (SDL_InitSubSystem(SDL_INIT_GAMECONTROLLER) != 0) {
 		port_log("SSB64: pre-init SDL_INIT_GAMECONTROLLER failed: %s\n",
 		         SDL_GetError());
