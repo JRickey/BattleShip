@@ -525,9 +525,15 @@ build_styled_dmg() {
 step "Building DMG"
 rm -rf "$DMG_STAGE" "$DMG_BG_DIR" "$DMG"
 mkdir -p "$DMG_STAGE" "$DMG_BG_DIR"
-# Stage only the .app. The styled path injects Applications via
+# Stage the .app. The styled path injects Applications via
 # --app-drop-link; the plain path adds its own Applications symlink.
 cp -R "$APP" "$DMG_STAGE/"
+# RecompLauncher reads this from the top of the DMG. It describes the US build,
+# so JP goes without. Hidden, to leave the window to the .app and Applications.
+if [[ "$VER" == "us" ]]; then
+    cp "$ROOT/recomplauncher.json" "$DMG_STAGE/"
+    chflags hidden "$DMG_STAGE/recomplauncher.json"
+fi
 
 want_styled=1
 require_styled=0

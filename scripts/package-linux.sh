@@ -14,6 +14,7 @@
 #     BattleShip.desktop                 — XDG desktop entry
 #     AppRun                             — entry-point shim
 #     BattleShip.png                     — application icon (256x256)
+#     recomplauncher.json                — how RecompLauncher sets it up (US only)
 #
 # Built with NON_PORTABLE=ON so saves and config land in
 # $XDG_DATA_HOME/BattleShip/ (or ~/.local/share/BattleShip/) instead of cwd.
@@ -111,6 +112,10 @@ cp "$TORCH_BIN"  "$APPDIR/usr/bin/torch"
 cp "$F3D_O2R"    "$APPDIR/usr/share/$APP_NAME/f3d.o2r"
 cp "$ROOT/gamecontrollerdb.txt" "$APPDIR/usr/share/$APP_NAME/gamecontrollerdb.txt"
 cp "$ROOT/config.yml" "$APPDIR/usr/share/$APP_NAME/config.yml"
+# Describes the US build (its ROM, its AppImage name), so JP packages go without.
+if [[ "$VER" == "us" ]]; then
+    cp "$ROOT/recomplauncher.json" "$APPDIR/recomplauncher.json"
+fi
 cp "$ROOT/yamls/$VER/"*.yml "$APPDIR/usr/share/$APP_NAME/yamls/$VER/"
 
 # Bundle the ESC menu fonts. Menu.cpp::FindMenuAssetPath walks up from

@@ -10,6 +10,7 @@
 #     config.yml                 — Torch extraction config
 #     yamls\us\*.yml             — Torch extraction recipes
 #     gamecontrollerdb.txt       — SDL controller mappings
+#     recomplauncher.json        — how RecompLauncher sets it up (US only)
 #     SDL2.dll                   — runtime dependency (vcpkg-bundled)
 #     <other vcpkg DLLs>         — picked up by Get-ChildItem from build dir
 #
@@ -155,6 +156,10 @@ Copy-Item $TorchExe      (Join-Path $StageDir "torch.exe")
 Copy-Item $F3DO2R        (Join-Path $StageDir "f3d.o2r")
 Copy-Item (Join-Path $Root "gamecontrollerdb.txt") $StageDir
 Copy-Item (Join-Path $Root "config.yml") $StageDir
+# Describes the US build (its ROM, its .exe name), so JP packages go without.
+if ($Ver -eq "us") {
+    Copy-Item (Join-Path $Root "recomplauncher.json") $StageDir
+}
 Copy-Item (Join-Path $Root "yamls\$Ver\*.yml") (Join-Path $StageDir "yamls\$Ver")
 # Standalone .ico for shortcut/installer use — the icon is also embedded
 # directly in BattleShip.exe via port/ssb64.rc, so Explorer picks it up
