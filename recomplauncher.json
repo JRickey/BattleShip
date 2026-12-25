@@ -23,7 +23,8 @@
     "done": ["{data}/BattleShip.o2r", "{data}/BattleShip.o2r.recipe"]
   },
   "start": {
-    "program": ["BattleShip.exe", "BattleShip-x86_64.AppImage", "BattleShip.app"]
+    "program": ["BattleShip.exe", "BattleShip-x86_64.AppImage", "BattleShip.app"],
+    "opens": "game"
   },
   "saves": ["{data}/ssb64_save.bin"],
   "config": [
