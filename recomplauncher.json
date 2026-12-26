@@ -1,0 +1,108 @@
+{
+  "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
+  "format": 1,
+  "repo": "JRickey/BattleShip",
+  "inputs": [
+    {
+      "id": "game",
+      "role": "game",
+      "label": "Your Super Smash Bros. ROM, USA version (.z64, .n64 or .v64, zipped is fine)",
+      "help": "It has to be an unmodified dump. The Japanese and European versions don't work with this build.",
+      "formats": [{ "type": "file", "extensions": ["z64", "n64", "v64", "zip"] }],
+      "check": { "ids": ["NALE"] },
+      "dumps": [
+        { "name": "USA", "size": 16777216, "crc32": "eb97929e" },
+        { "name": "USA (.v64)", "size": 16777216, "crc32": "dd2df6d9" }
+      ]
+    }
+  ],
+  "prepare": {
+    "program": ["BattleShip.exe", "BattleShip-x86_64.AppImage", "BattleShip.app"],
+    "args": ["--prepare", "--game={input:game}"],
+    "label": "The game's files from your ROM",
+    "done": ["{data}/BattleShip.o2r", "{data}/BattleShip.o2r.recipe"]
+  },
+  "start": {
+    "program": ["BattleShip.exe", "BattleShip-x86_64.AppImage", "BattleShip.app"],
+    "opens": "game"
+  },
+  "saves": ["{data}/ssb64_save.bin"],
+  "config": [
+    { "id": "main", "format": "json", "file": [{ "path": "{data}/BattleShip.cfg.json" }] }
+  ],
+  "settings": [
+    {
+      "id": "fullscreen", "label": "Fullscreen", "group": "Display",
+      "choices": [
+        { "label": "Off", "set": { "Window/Fullscreen/Enabled": "false" } },
+        { "label": "On", "set": { "Window/Fullscreen/Enabled": "true" } }
+      ],
+      "defaults": { "Window/Fullscreen/Enabled": "false" }
+    },
+    {
+      "id": "widescreen", "label": "Widescreen", "group": "Display",
+      "help": "A wider view in battles. Menus and intros stretch to fill the window.",
+      "choices": [
+        { "label": "Off", "set": { "CVars/gEnhancements/Widescreen": "0" } },
+        { "label": "On", "set": { "CVars/gEnhancements/Widescreen": "1" } }
+      ],
+      "defaults": { "CVars/gEnhancements/Widescreen": "1" }
+    },
+    {
+      "id": "vsync", "label": "V-Sync", "group": "Display",
+      "help": "Removes tearing, but can cap the game to your display's refresh rate.",
+      "choices": [
+        { "label": "Off", "set": { "CVars/gVsyncEnabled": "0" } },
+        { "label": "On", "set": { "CVars/gVsyncEnabled": "1" } }
+      ],
+      "defaults": { "CVars/gVsyncEnabled": "1" }
+    },
+    {
+      "id": "framerate", "label": "Frame Rate", "group": "Graphics",
+      "help": "Above 60, extra frames are drawn in between. The game itself always runs at 60.",
+      "choices": [
+        { "label": "60 FPS", "set": { "CVars/gEnhancedFps": "0" } },
+        { "label": "120 FPS", "set": { "CVars/gEnhancedFps": "120" } },
+        { "label": "180 FPS", "set": { "CVars/gEnhancedFps": "180" } },
+        { "label": "240 FPS", "set": { "CVars/gEnhancedFps": "240" } }
+      ],
+      "defaults": { "CVars/gEnhancedFps": "0" }
+    },
+    {
+      "id": "msaa", "label": "Anti-Aliasing", "group": "Graphics",
+      "help": "Smooths jagged edges.",
+      "choices": [
+        { "label": "Off", "set": { "CVars/gMSAAValue": "1" } },
+        { "label": "2x", "set": { "CVars/gMSAAValue": "2" } },
+        { "label": "4x", "set": { "CVars/gMSAAValue": "4" } },
+        { "label": "8x", "set": { "CVars/gMSAAValue": "8" } }
+      ],
+      "defaults": { "CVars/gMSAAValue": "1" }
+    },
+    {
+      "id": "hires", "label": "HD Texture Packs", "group": "Graphics",
+      "help": "Uses the texture packs in your mods folder.",
+      "choices": [
+        { "label": "Off", "set": { "CVars/gHiResTextures/Enabled": "0" } },
+        { "label": "On", "set": { "CVars/gHiResTextures/Enabled": "1" } }
+      ],
+      "defaults": { "CVars/gHiResTextures/Enabled": "1" }
+    },
+    {
+      "id": "discord", "label": "Discord Status", "group": "Other",
+      "help": "Shows on Discord what you're playing.",
+      "choices": [
+        { "label": "Off", "set": { "CVars/gSettings/Menu/EnableDRP": "0" } },
+        { "label": "On", "set": { "CVars/gSettings/Menu/EnableDRP": "1" } }
+      ],
+      "defaults": { "CVars/gSettings/Menu/EnableDRP": "0" }
+    }
+  ],
+  "folders": {
+    "mods": [{ "path": "{data}/mods" }],
+    "logs": [{ "path": "{data}/logs" }]
+  },
+  "actions": [{ "id": "mods", "label": "Open Mods Folder", "open": "mods" }],
+  "handles_discord_presence": true,
+  "system": { "linux": { "glibc": "2.35" } }
+}
