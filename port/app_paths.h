@@ -29,4 +29,17 @@ std::string ExternalDataPath(const std::string& rel_path = "");
 // variant that falls back to "./<name>" for open-and-report-error flows).
 std::string LocateExistingFile(const std::string& rel_path);
 
+// RecompLauncher (recomplauncher.com) keeps everything a game writes in one
+// folder, passed as RECOMPLAUNCHER_DATA. Call this first thing in main(): it
+// makes that folder the app-data directory for the whole process. Does nothing
+// when the variable isn't set.
+void UseLauncherDataDir();
+
+// True once UseLauncherDataDir() has switched to the launcher's folder.
+bool HasLauncherDataDir();
+
+// True when RecompLauncher started the game. It installs the updates, so the
+// built-in updater stays off.
+bool StartedByRecompLauncher();
+
 } // namespace ssb64

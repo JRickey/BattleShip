@@ -2,6 +2,8 @@
 
 #include <libultraship/libultraship.h>
 
+#include <cstdlib>
+#include <cstring>
 #include <filesystem>
 #include <system_error>
 
@@ -57,6 +59,46 @@ std::string LocateExistingFile(const std::string& rel_path) {
         return p2.lexically_normal().string();
     }
     return std::string();
+}
+
+static bool sHasLauncherDataDir = false;
+
+void UseLauncherDataDir() {
+#if !defined(__ANDROID__) && !defined(BATTLESHIP_UWP)
+    std::error_code ec;
+#if defined(_WIN32)
+    // The Windows build is portable: its app-data directory is the working
+    // directory (Ship::Context::GetAppDirectoryPath() returns "."). The files
+    // the release ships are found from the .exe's own path.
+    const wchar_t* data = _wgetenv(L"RECOMPLAUNCHER_DATA");
+    if (data == nullptr || *data == L'\0') {
+        return;
+    }
+    std::filesystem::create_directories(data, ec);
+    sHasLauncherDataDir = SetCurrentDirectoryW(data) != 0;
+#else
+    const char* data = std::getenv("RECOMPLAUNCHER_DATA");
+    if (data == nullptr || *data == '\0') {
+        return;
+    }
+    std::filesystem::create_directories(data, ec);
+    sHasLauncherDataDir = setenv("SHIP_HOME", data, /*overwrite=*/1) == 0;
+#endif
+    if (sHasLauncherDataDir) {
+        std::filesystem::create_directories(Ship::Context::GetPathRelativeToAppDirectory("logs"), ec);
+        // Up front, so the launcher's Open Mods Folder button has one to open.
+        std::filesystem::create_directories(Ship::Context::GetPathRelativeToAppDirectory("mods"), ec);
+    }
+#endif
+}
+
+bool HasLauncherDataDir() {
+    return sHasLauncherDataDir;
+}
+
+bool StartedByRecompLauncher() {
+    const char* value = std::getenv("RECOMPLAUNCHER");
+    return value != nullptr && std::strcmp(value, "1") == 0;
 }
 
 } // namespace ssb64

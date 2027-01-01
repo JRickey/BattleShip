@@ -20,6 +20,10 @@ struct ExtractionResult {
 ExtractionResult ExtractAssetsIfNeeded(const std::string& target_o2r_path, bool silent = false,
                                        const std::string& romOverridePath = {});
 
+/* True when the archive exists and was extracted by the same asset recipe as
+ * this build, so there is nothing to extract. */
+bool AssetsMatchThisBuild(const std::string& target_o2r_path);
+
 /* Drive an ImGui first-run wizard until either:
  *   - the user provides a ROM and extraction succeeds (returns true,
  *     target_o2r_path now exists), or

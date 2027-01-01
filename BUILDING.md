@@ -145,3 +145,14 @@ Normally unnecessary (the build does these for you). Append the target to
 Packaged release builds ship no ROM: CMake installs a sidecar `torch` +
 `config.yml`, and the game extracts assets from a user-supplied ROM on
 first run instead of at build time.
+
+Launchers and scripts can do that step without a window:
+
+```bash
+BattleShip --prepare --game <full-path-to-rom>
+```
+
+It takes a `.z64`, `.n64` or `.v64` ROM, or a `.zip` with one inside, prints
+`progress <0-1> <text>` lines and exits with 0 when `BattleShip.o2r` is ready
+(right away if it already matches the build). `--game` on its own gives the
+ROM to the normal first run.

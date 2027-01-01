@@ -8,6 +8,7 @@
 #include "PortMenu.h"
 
 #include "Compat.h"
+#include "../app_paths.h"
 #include "../enhancements/enhancements.h"
 #include "../interpolation/frame_interpolation.h"
 #ifdef PORT_HIRES_ENABLED
@@ -1713,11 +1714,16 @@ void PortMenu::AddMenuAbout() {
     // Play Store on mobile; a curl-driven GitHub-releases updater can't
     // replace a system-managed installation, and the curl shell-out
     // (Updater.cpp) isn't built on Android in the first place.
-    // The background check still fires when the menu loads
-    ssb64::enhancements::CheckForUpdatesAsync(false);
-
     AddWidget(path, "Updates", WIDGET_SEPARATOR_TEXT);
     AddWidget(path, "Version: " + std::string(BATTLESHIP_CURRENT_VERSION), WIDGET_TEXT);
+
+    if (ssb64::StartedByRecompLauncher()) {
+        AddWidget(path, "RecompLauncher keeps this up to date", WIDGET_TEXT);
+        return;
+    }
+
+    // The background check still fires when the menu loads
+    ssb64::enhancements::CheckForUpdatesAsync(false);
 
     // 1. "Checking for updates..." Text
     AddWidget(path, "Checking for updates...", WIDGET_TEXT)

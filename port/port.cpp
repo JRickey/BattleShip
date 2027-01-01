@@ -35,6 +35,7 @@
 #include "enhancements/enhancements.h"
 #include "first_run.h"
 #include "gui/PortMenu.h"
+#include "prepare.h"
 #ifdef PORT_HIRES_ENABLED
 #include "hires/HiResHook.h"
 #include "hires/HiResPack.h"
@@ -434,6 +435,9 @@ static LONG WINAPI portWindowsCrashFilter(EXCEPTION_POINTERS* info)
 
 static std::shared_ptr<Ship::Context> sContext;
 
+// The ROM passed with --game, for the extraction at startup. Usually empty.
+static std::string sGamePath;
+
 #ifndef DISABLE_SCRIPTING
 namespace ssb64 {
 
@@ -467,7 +471,11 @@ void MountModsDir() {
 	                           ? usbMods
 	                           : fs::path(Ship::Context::GetAppDirectoryPath()) / "mods";
 #else
-	const fs::path modsDir(ssb64::RealAppBundlePath() + "/mods");
+	// Under RecompLauncher the player's mods stay out of the program folder,
+	// which every update replaces.
+	const fs::path modsDir(ssb64::HasLauncherDataDir()
+	                           ? Ship::Context::GetPathRelativeToAppDirectory("mods")
+	                           : ssb64::RealAppBundlePath() + "/mods");
 #endif
 	std::error_code ec;
 	if (!fs::exists(modsDir, ec)) {
@@ -965,7 +973,7 @@ static int PortInitImpl(int argc, char* argv[]) {
 		// silent=true: any failure during this auto-attempt should land in
 		// the wizard's status text, not a native popup that races the
 		// ImGui modal.
-		ssb64::ExtractAssetsIfNeeded(targetO2r, /*silent=*/true);
+		ssb64::ExtractAssetsIfNeeded(targetO2r, /*silent=*/true, sGamePath);
 		std::error_code ec;
 		// noexcept exists / PortLocateFile rather than the throwing LUS
 		// form — issue #58.
@@ -1080,15 +1088,21 @@ static int PortInitImpl(int argc, char* argv[]) {
 			{ "NON_EQUIVALENT", "1" },
 			{ "AVOID_UB", "1" },
 		};
+		// .tcc ships beside the program, never in RecompLauncher's data folder.
+		auto tccPath = [](const std::string& path) {
+			return ssb64::HasLauncherDataDir()
+			           ? ssb64::RealAppBundlePath() + "/" + path
+			           : Ship::Context::GetPathRelativeToAppDirectory(path);
+		};
 		std::vector<std::string> includePaths = {
-			Ship::Context::GetPathRelativeToAppDirectory(".tcc/include"),
-			Ship::Context::GetPathRelativeToAppDirectory(".tcc/include/tcc"),
-			Ship::Context::GetPathRelativeToAppDirectory(".tcc/include/winapi"),
-			Ship::Context::GetPathRelativeToAppDirectory(".tcc/include/sys"),
-			Ship::Context::GetPathRelativeToAppDirectory(".tcc/include/sec_api"),
+			tccPath(".tcc/include"),
+			tccPath(".tcc/include/tcc"),
+			tccPath(".tcc/include/winapi"),
+			tccPath(".tcc/include/sys"),
+			tccPath(".tcc/include/sec_api"),
 		};
 		std::vector<std::string> libraryPaths = {
-			Ship::Context::GetPathRelativeToAppDirectory(".tcc/lib"),
+			tccPath(".tcc/lib"),
 		};
 #ifdef _WIN32
 		std::vector<std::string> libraries = { "BattleShip.def", "tcc1" };
@@ -1256,6 +1270,11 @@ int PortIsRunning(void) {
 } // extern "C"
 
 int main(int argc, char* argv[]) {
+#if !defined(__ANDROID__) && !defined(BATTLESHIP_UWP)
+	const ssb64::LaunchOptions options = ssb64::ParseLaunchOptions(argc, argv);
+#endif
+	ssb64::UseLauncherDataDir();
+
 	/* Use an absolute path for ssb64.log so it lands in a predictable
 	 * place regardless of how the binary was launched (Finder / open /
 	 * shell from any cwd). SDL_GetPrefPath returns the OS app-data dir
@@ -1264,7 +1283,9 @@ int main(int argc, char* argv[]) {
 	 * Ship::Context will later use for the user's saves and o2r. */
 	{
 		std::string logPath;
-		if (char* p = SDL_GetPrefPath(NULL, "BattleShip")) {
+		if (ssb64::HasLauncherDataDir()) {
+			logPath = Ship::Context::GetPathRelativeToAppDirectory("logs/ssb64.log");
+		} else if (char* p = SDL_GetPrefPath(NULL, "BattleShip")) {
 			logPath = std::string(p) + "ssb64.log";
 			SDL_free(p);
 		} else {
@@ -1273,6 +1294,17 @@ int main(int argc, char* argv[]) {
 		port_log_init(logPath.c_str());
 	}
 	port_log("SSB64: main entered\n");
+
+#if !defined(__ANDROID__) && !defined(BATTLESHIP_UWP)
+	if (options.prepare) {
+		port_exit_process(ssb64::RunPrepare(options.game));
+	}
+	try {
+		sGamePath = options.game.string();
+	} catch (const std::exception&) {
+		port_log("SSB64: --game path can't be used here, ignoring it\n");
+	}
+#endif
 
 #ifdef __APPLE__
 	/* Disable the macOS press-and-hold accent/diacritic popup for this app.

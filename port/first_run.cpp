@@ -360,6 +360,11 @@ void DrawWizardFrame(const std::function<void()>& drawContents) {
 
 } // namespace
 
+bool AssetsMatchThisBuild(const std::string& target_o2r_path) {
+    std::error_code ec;
+    return fs::exists(target_o2r_path, ec) && ReadRecipeSidecar(target_o2r_path) == SSB64_ASSET_RECIPE_HASH;
+}
+
 ExtractionResult ExtractAssetsIfNeeded(const std::string& target_o2r_path, bool silent,
                                        const std::string& romOverridePath) {
     std::error_code ec;
